@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="800" viewBox="0 0 860 800" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrowLight" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa4b2"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="860" height="800" fill="#ffffff"/>
+
+  <text x="30" y="40" font-size="19" font-weight="700" fill="#111827">dummyML — toy GPT architecture</text>
+  <text x="30" y="60" font-size="12.5" fill="#6b7280">4 layers · 4 heads · n_embd 128 · block_size 64 · vocab 40 · 806,656 parameters</text>
+
+  <!-- ===== main spine ===== -->
+
+  <!-- input -->
+  <rect x="90" y="90" width="260" height="44" rx="7" fill="#eef1f6" stroke="#c4ccd8" stroke-width="1.5"/>
+  <text x="220" y="110" font-size="13.5" font-weight="600" text-anchor="middle" fill="#1f2937">idx — token ids</text>
+  <text x="220" y="126" font-size="11.5" text-anchor="middle" fill="#6b7280">(B, T) = (32, 64)</text>
+
+  <line x1="150" y1="134" x2="130" y2="170" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="290" y1="134" x2="312" y2="170" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- embeddings -->
+  <rect x="40" y="176" width="172" height="54" rx="7" fill="#dbeafe" stroke="#4f8ef7" stroke-width="1.5"/>
+  <text x="126" y="197" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1e3a8a">Token Embedding</text>
+  <text x="126" y="213" font-size="11" text-anchor="middle" fill="#3b5b9a">nn.Embedding(40, 128)</text>
+
+  <rect x="228" y="176" width="172" height="54" rx="7" fill="#dbeafe" stroke="#4f8ef7" stroke-width="1.5"/>
+  <text x="314" y="197" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1e3a8a">Position Embedding</text>
+  <text x="314" y="213" font-size="11" text-anchor="middle" fill="#3b5b9a">nn.Embedding(64, 128)</text>
+
+  <line x1="126" y1="230" x2="204" y2="264" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="314" y1="230" x2="236" y2="264" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- add -->
+  <circle cx="220" cy="282" r="16" fill="#4f8ef7" stroke="#2c5aa0" stroke-width="1.5"/>
+  <text x="220" y="288" font-size="17" font-weight="700" text-anchor="middle" fill="#ffffff">+</text>
+  <text x="256" y="287" font-size="11" fill="#6b7280">(B, T, 128)</text>
+
+  <line x1="220" y1="298" x2="220" y2="336" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- blocks stack -->
+  <rect x="62" y="342" width="316" height="112" rx="9" fill="#f7f8fb" stroke="#9aa4b2" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="220" y="363" font-size="12" font-weight="600" text-anchor="middle" fill="#4b5563">nn.Sequential — Transformer Block × 4</text>
+  <rect x="98" y="374" width="244" height="30" rx="6" fill="#e5e9f0" stroke="#c4ccd8" stroke-width="1.3"/>
+  <rect x="90" y="382" width="244" height="30" rx="6" fill="#eef1f6" stroke="#c4ccd8" stroke-width="1.3"/>
+  <rect x="82" y="390" width="244" height="42" rx="6" fill="#ffffff" stroke="#4f8ef7" stroke-width="1.6"/>
+  <text x="204" y="416" font-size="13" font-weight="600" text-anchor="middle" fill="#1f2937">Block</text>
+
+  <line x1="220" y1="454" x2="220" y2="492" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- final ln -->
+  <rect x="90" y="498" width="260" height="40" rx="7" fill="#eef1f6" stroke="#c4ccd8" stroke-width="1.5"/>
+  <text x="220" y="523" font-size="13" font-weight="600" text-anchor="middle" fill="#1f2937">LayerNorm (ln_f)</text>
+
+  <line x1="220" y1="538" x2="220" y2="572" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- head -->
+  <rect x="90" y="578" width="260" height="54" rx="7" fill="#dbeafe" stroke="#4f8ef7" stroke-width="1.5"/>
+  <text x="220" y="599" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1e3a8a">Linear head → vocab (bias=False)</text>
+  <text x="220" y="615" font-size="11" text-anchor="middle" fill="#3b5b9a">weight tied to tok_embd — 0 extra params</text>
+
+  <line x1="220" y1="632" x2="220" y2="666" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- logits -->
+  <rect x="90" y="672" width="260" height="44" rx="7" fill="#dcfce7" stroke="#3fa96a" stroke-width="1.5"/>
+  <text x="220" y="692" font-size="13" font-weight="600" text-anchor="middle" fill="#14532d">logits</text>
+  <text x="220" y="708" font-size="11" text-anchor="middle" fill="#2a7d4d">(B, T, 40)</text>
+
+  <line x1="220" y1="716" x2="220" y2="742" stroke="#6b7280" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- loss -->
+  <rect x="90" y="748" width="260" height="38" rx="7" fill="#fee4dc" stroke="#e0674a" stroke-width="1.5"/>
+  <text x="220" y="772" font-size="12.5" font-weight="600" text-anchor="middle" fill="#7c2d12">F.cross_entropy(logits, targets)</text>
+
+  <!-- ===== block detail panel ===== -->
+
+  <line x1="378" y1="400" x2="452" y2="400" stroke="#9aa4b2" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arrowLight)"/>
+
+  <rect x="460" y="90" width="372" height="500" rx="10" fill="#fbfcfe" stroke="#c4ccd8" stroke-width="1.5"/>
+  <text x="646" y="118" font-size="14" font-weight="700" text-anchor="middle" fill="#111827">Inside one Block (pre-norm)</text>
+
+  <!-- residual rail -->
+  <line x1="500" y1="140" x2="500" y2="520" stroke="#4f8ef7" stroke-width="1.4" stroke-dasharray="4 4"/>
+  <text x="472" y="330" font-size="10.5" fill="#4f8ef7" transform="rotate(-90 472 330)" text-anchor="middle">residual stream</text>
+
+  <!-- x in -->
+  <rect x="546" y="136" width="200" height="32" rx="6" fill="#eef1f6" stroke="#c4ccd8" stroke-width="1.3"/>
+  <text x="646" y="157" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1f2937">x — (B, T, 128)</text>
+  <circle cx="500" cy="152" r="3.5" fill="#4f8ef7"/>
+  <line x1="504" y1="152" x2="542" y2="152" stroke="#9aa4b2" stroke-width="1.3"/>
+
+  <line x1="646" y1="168" x2="646" y2="192" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="546" y="198" width="200" height="30" rx="6" fill="#ffffff" stroke="#c4ccd8" stroke-width="1.3"/>
+  <text x="646" y="218" font-size="12" text-anchor="middle" fill="#1f2937">LayerNorm 1</text>
+
+  <line x1="646" y1="228" x2="646" y2="248" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="546" y="254" width="200" height="46" rx="6" fill="#fee4dc" stroke="#e0674a" stroke-width="1.5"/>
+  <text x="646" y="273" font-size="12.5" font-weight="600" text-anchor="middle" fill="#7c2d12">Causal Self-Attention</text>
+  <text x="646" y="289" font-size="10.5" text-anchor="middle" fill="#9a4a2f">4 heads × 32 dims · tril mask · dropout</text>
+
+  <line x1="646" y1="300" x2="646" y2="316" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <circle cx="646" cy="332" r="14" fill="#4f8ef7" stroke="#2c5aa0" stroke-width="1.4"/>
+  <text x="646" y="338" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">+</text>
+  <path d="M 500 332 L 632 332" stroke="#4f8ef7" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <line x1="646" y1="346" x2="646" y2="366" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <circle cx="500" cy="356" r="3.5" fill="#4f8ef7"/>
+  <path d="M 646 356 L 504 356" stroke="#9aa4b2" stroke-width="1.1" stroke-dasharray="3 3"/>
+
+  <rect x="546" y="372" width="200" height="30" rx="6" fill="#ffffff" stroke="#c4ccd8" stroke-width="1.3"/>
+  <text x="646" y="392" font-size="12" text-anchor="middle" fill="#1f2937">LayerNorm 2</text>
+
+  <line x1="646" y1="402" x2="646" y2="422" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="546" y="428" width="200" height="46" rx="6" fill="#dbeafe" stroke="#4f8ef7" stroke-width="1.5"/>
+  <text x="646" y="447" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1e3a8a">MLP</text>
+  <text x="646" y="463" font-size="10.5" text-anchor="middle" fill="#3b5b9a">128 → 512 → GELU → 128 → dropout</text>
+
+  <line x1="646" y1="474" x2="646" y2="490" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <circle cx="646" cy="506" r="14" fill="#4f8ef7" stroke="#2c5aa0" stroke-width="1.4"/>
+  <text x="646" y="512" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">+</text>
+  <path d="M 500 506 L 632 506" stroke="#4f8ef7" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+  <line x1="646" y1="520" x2="646" y2="540" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="546" y="546" width="200" height="30" rx="6" fill="#eef1f6" stroke="#c4ccd8" stroke-width="1.3"/>
+  <text x="646" y="566" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1f2937">x out — (B, T, 128)</text>
+
+  <!-- ===== attention shape strip ===== -->
+
+  <rect x="460" y="606" width="372" height="180" rx="10" fill="#fbfcfe" stroke="#c4ccd8" stroke-width="1.5"/>
+  <text x="646" y="632" font-size="13.5" font-weight="700" text-anchor="middle" fill="#111827">Attention shapes</text>
+
+  <text x="484" y="658" font-size="11.5" fill="#4b5563">x</text>
+  <text x="812" y="658" font-size="11.5" text-anchor="end" fill="#1f2937">(32, 64, 128)</text>
+  <line x1="484" y1="665" x2="812" y2="665" stroke="#e3e7ee" stroke-width="1"/>
+
+  <text x="484" y="683" font-size="11.5" fill="#4b5563">qkv projection</text>
+  <text x="812" y="683" font-size="11.5" text-anchor="end" fill="#1f2937">(32, 64, 384)</text>
+  <line x1="484" y1="690" x2="812" y2="690" stroke="#e3e7ee" stroke-width="1"/>
+
+  <text x="484" y="708" font-size="11.5" fill="#4b5563">q / k / v per head</text>
+  <text x="812" y="708" font-size="11.5" text-anchor="end" fill="#1f2937">(32, 4, 64, 32)</text>
+  <line x1="484" y1="715" x2="812" y2="715" stroke="#e3e7ee" stroke-width="1"/>
+
+  <text x="484" y="733" font-size="11.5" fill="#4b5563">q @ kᵀ / √32</text>
+  <text x="812" y="733" font-size="11.5" text-anchor="end" fill="#e0674a">(32, 4, 64, 64)</text>
+  <line x1="484" y1="740" x2="812" y2="740" stroke="#e3e7ee" stroke-width="1"/>
+
+  <text x="484" y="758" font-size="11.5" fill="#4b5563">att @ v, heads merged</text>
+  <text x="812" y="758" font-size="11.5" text-anchor="end" fill="#1f2937">(32, 64, 128)</text>
+  <line x1="484" y1="765" x2="812" y2="765" stroke="#e3e7ee" stroke-width="1"/>
+
+  <text x="484" y="780" font-size="10.5" fill="#6b7280">B = 32 batch · T = 64 context · head_dim = 128 / 4 = 32</text>
+</svg>
