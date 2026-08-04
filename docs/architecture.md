@@ -36,16 +36,17 @@ bigger vocabulary for much shorter sequences.
 
 ---
 
-## 2. Batching (lines 22–28)
+## 2. Batching (lines 22–29)
 
 ```python
-ix = torch.randint(len(d) - block_size - 1, (batch_size,))
-x = torch.stack([d[i     : i + block_size]     for i in ix])
-y = torch.stack([d[i + 1 : i + 1 + block_size] for i in ix])
+bs = min(block_size, len(d) - 1)
+ix = torch.randint(len(d) - bs, (batch_size,))
+x = torch.stack([d[i     : i + bs] for i in ix])
+y = torch.stack([d[i + 1 : i + 1 + bs] for i in ix])
 ```
 
-32 random start offsets, each producing a 64-token window. `y` is the same window shifted right by
-one:
+32 random start offsets, each producing a `bs`-token window (64 for train, 60 for the short val
+split). `y` is the same window shifted right by one:
 
 ```
 data:  T  o     b  e  ,     o  r
@@ -56,10 +57,22 @@ y:    [o     b  e  ,     o  r]
 ```
 
 Because attention is causal, position `t` in the batch only sees positions `0..t` — so one forward
-pass computes `block_size` independent next-token predictions per sequence. That's 32 × 64 = 2048
-supervised predictions per step.
+pass computes `bs` independent next-token predictions per sequence. That's 32 × 64 = 2048 supervised
+predictions per step.
 
-The `-1` in `randint` guarantees `i + block_size` stays in bounds for `y`.
+### Why `bs = min(block_size, len(d) - 1)`
+
+The original line read `torch.randint(len(d) - block_size - 1, ...)`, which carries two problems.
+
+The fatal one: `val_data` is 61 tokens and `block_size` is 64, so the argument evaluates to `-4` and
+`torch.randint` raises immediately. Any validation pass would have crashed on its first call.
+Clamping the window to what the split can actually supply gives `bs = 60` for val, and the model
+handles the shorter `T` transparently — `pos_embd` is indexed by `arange(T)`, and the causal mask is
+already sliced to `[:, :, :T, :T]`.
+
+The subtle one: `randint(high)` samples from `[0, high)`, so subtracting an extra 1 meant the last
+valid window was never drawn. The bound `len(d) - bs` gives a maximum `i` of `len(d) - bs - 1`, and
+therefore `i + 1 + bs == len(d)` exactly — in bounds, and now inclusive of the final window.
 
 ---
 
@@ -246,12 +259,45 @@ logits[logits < kth] = float("-inf")
 broadcasts against `(B, vocab)`. Everything below it becomes `-inf`, which softmax turns into exactly
 zero probability.
 
+The `min(top_k, logits.size(-1))` clamp exists because `torch.topk` raises if `k` exceeds the size of
+the dimension. The default `top_k=20` is safe against a 40-character vocabulary, but nothing stopped
+a caller passing 100 — or the vocabulary shrinking with a different corpus.
+
 Note that the context starts at `torch.zeros((1, 1))` — token id 0, which for this corpus is `\n`.
 So generation always begins from a newline.
 
+### eval mode is not optional
+
+```python
+model.eval()
+out = model.generate(context, max_new=200, top_k=20)
+```
+
+`@torch.no_grad()` and `model.eval()` do completely different jobs, and the decorator on `generate`
+only covers the first:
+
+| | disables autograd | disables dropout / uses running BatchNorm stats |
+|---|---|---|
+| `torch.no_grad()` | ✅ | ❌ |
+| `model.eval()` | ❌ | ✅ |
+
+Without `model.eval()`, all three `nn.Dropout` layers stay active during sampling, randomly zeroing
+10% of the attention weights and MLP activations on every generated token. The output degrades and
+nothing in the code complains. This was a live bug in the original script — the call sat immediately
+after the training loop, with the model still in train mode.
+
+`estimate_loss` has the same requirement, and restores `train()` afterwards so the following steps
+still get their dropout regularisation:
+
+```python
+model.eval()
+...                  # measure
+model.train()        # hand it back
+```
+
 ---
 
-## 7. Training (lines 115–132)
+## 7. Training (lines 134–151)
 
 ```python
 opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.1)
@@ -274,8 +320,27 @@ memory and a slightly faster backward pass.
 preserving direction while capping magnitude. Transformers occasionally produce loss spikes; this
 keeps one bad batch from destroying the run.
 
-Note there is no LR schedule, no validation pass, and no checkpointing — all deliberate omissions to
-keep the file readable, and all listed as exercises in the [README](../README.md#where-to-go-next).
+### Reading the loss curve
+
+Every 100 steps `estimate_loss` averages 20 batches from each split — a single mini-batch loss is far
+too noisy to judge anything by. A real run:
+
+```
+step 100: train 2.3544  val 3.0482
+step 600: train 0.3059  val 7.8656
+```
+
+Train loss falls by 87%; val loss rises by 158%. That gap is the entire lesson of this repo. 806,656
+parameters against 603 training characters is roughly 1,300 parameters per character — the model has
+overwhelming capacity to store the corpus outright, so it does, and generalisation goes backwards
+while the training number keeps looking better.
+
+For reference, a randomly initialised model starts near `ln(40) ≈ 3.69`. By step 600 the val loss is
+more than twice that: the model has become actively *worse* than uniform guessing on unseen text,
+because it is confidently predicting memorised continuations.
+
+There is still no LR schedule and no checkpointing — deliberate omissions to keep the file readable,
+both listed as exercises in the [README](../README.md#where-to-go-next).
 
 ---
 

@@ -21,9 +21,10 @@ n_embd, n_head, n_layer, dropout = 128, 4, 4, 0.1
 
 def get_batch(split):
     d = train_data if split == "train" else val_data
-    ix = torch.randint(len(d) - block_size - 1, (batch_size,))
-    x = torch.stack([d[i: i + block_size] for i in ix])
-    y = torch.stack([d[i + 1: i + 1 + block_size] for i in ix])
+    bs = min(block_size, len(d) - 1)
+    ix = torch.randint(len(d) - bs, (batch_size,))
+    x = torch.stack([d[i: i + bs] for i in ix])
+    y = torch.stack([d[i + 1: i + 1 + bs] for i in ix])
 
     return x, y
 
@@ -104,13 +105,31 @@ class GPT(nn.Module):
             logits = logits[:, -1, :] / temperature
 
             if top_k is not None:
-                kth = torch.topk(logits, top_k).values[:, -1, None]
+                kth = torch.topk(logits, min(top_k, logits.size(-1))).values[:, -1, None]
                 logits[logits < kth] = float("-inf")
 
             probs = F.softmax(logits, dim = -1)
             idx = torch.cat([idx, torch.multinomial(probs, 1)], dim = 1)
 
         return idx
+
+@torch.no_grad()
+def estimate_loss(model, eval_iters = 20):
+    out = {}
+    model.eval()
+
+    for split in ("train", "val"):
+        losses = torch.zeros(eval_iters)
+
+        for k in range(eval_iters):
+            xb, yb = get_batch(split)
+            _, losses[k] = model(xb, yb)
+
+        out[split] = losses.mean().item()
+
+    model.train()
+
+    return out
 
 if __name__ == "__main__":
     model = GPT()
@@ -125,8 +144,10 @@ if __name__ == "__main__":
         opt.step()
 
         if step % 100 == 0:
-            print(f"step {step}: loss {loss.item():.4f}")
+            est = estimate_loss(model)
+            print(f"step {step}: train {est['train']:.4f}  val {est['val']:.4f}")
 
+    model.eval()
     context = torch.zeros((1, 1), dtype=torch.long)
     out = model.generate(context, max_new=200, top_k=20)
     print(decode(out[0].tolist()))

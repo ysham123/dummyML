@@ -9,7 +9,7 @@ It trains on a 603-character snippet of Hamlet's soliloquy (`tiny.txt`) and gene
 hackable.
 
 ```
-practice.py    132 lines
+practice.py    152 lines
 parameters     806,656 (~0.81M)
 vocab          40 characters
 training data  603 characters
@@ -28,22 +28,30 @@ An actual run (numbers and text will vary — the model is randomly initialised 
 stochastic):
 
 ```
-step 100: loss 2.9123
-step 200: loss 2.1886
-step 300: loss 1.8144
-step 400: loss 1.4116
-step 500: loss 0.9818
-step 600: loss 0.6252
+step 100: train 2.3544  val 3.0482
+step 200: train 1.9538  val 3.2660
+step 300: train 1.6029  val 3.6743
+step 400: train 1.1598  val 4.3892
+step 500: train 0.6461  val 5.6405
+step 600: train 0.3059  val 7.8656
 
-garmmoutly The we we d. To deandie,
-Or sleep; and atond ncom—anco and ble, thea t t she't t tiep theshereat thof ms d matind
-Whe h matly, chen o p toto ssuf toiend thendrede thand sure;
-The athat o a
+No sleep, perchance tham—ayy ce come,
+When we thave shuffff shis s mofl morthil,
+Mufe tor tal sle p direagh o tof to dreay s we we we he har
+Thavof s s oufliort cof ous cke, tagatags outis t tuffeses
 ```
 
-Training runs 600 steps on CPU in about half a minute. Loss dropping to 0.63 on 603 characters is
-memorisation, not generalisation — you can see it in the output: real words like `sleep`, `The` and
-`that` bleed through from the source text, glued together by nonsense.
+Training runs 600 steps on CPU in about half a minute.
+
+**Watch the two numbers diverge.** Train loss falls to 0.31 while val loss *climbs* from 3.05 to
+7.87 — a textbook overfitting curve. An 807K-parameter model against 603 characters of text has more
+than enough capacity to memorise the entire training set verbatim, and that's exactly what it does.
+You can see it in the samples: intact fragments like `perchance`, `When we` and `shuffl` are lifted
+straight out of `tiny.txt`, stitched together with noise.
+
+That's the honest result for a dataset this small, and it's the most useful thing this repo
+demonstrates. Point it at a real corpus (see [Where to go next](#where-to-go-next)) and the val curve
+starts behaving.
 
 ---
 
@@ -164,7 +172,8 @@ flowchart LR
     E --> SPL["90 / 10 split"]
     SPL --> TR["train_data<br/>542 tokens"]
     SPL --> VA["val_data<br/>61 tokens"]
-    TR --> B["get_batch()<br/>x = d[i : i+64]<br/>y = d[i+1 : i+65]"]
+    VA --> B
+    TR --> B["get_batch()<br/>bs = min(64, len(d)-1)<br/>x = d[i : i+bs]<br/>y = d[i+1 : i+1+bs]"]
     B --> M["model(x, y)"]
 
     style B fill:#4f8ef7,stroke:#2c5aa0,color:#fff
@@ -187,7 +196,7 @@ flowchart TD
     BW --> CL["clip_grad_norm_(1.0)"]
     CL --> ST["AdamW step<br/>lr 3e-4, wd 0.1"]
     ST --> LOG{"step % 100 == 0?"}
-    LOG -->|yes| P["print loss"]
+    LOG -->|yes| P["estimate_loss()<br/>eval() → 20 batches each<br/>of train + val → train()"]
     LOG -->|no| S
     P --> S
 
@@ -245,26 +254,56 @@ All defined at the top of `practice.py` as module-level globals — change them 
 
 ---
 
-## Known quirks
+## Bugs fixed
 
-This is a learning repo, and a few rough edges are worth knowing about — some are good exercises to
-fix yourself:
+Three real defects were found and fixed while writing these docs:
 
-1. **`get_batch("val")` will crash.** `val_data` is only 61 tokens but `block_size` is 64, so
-   `len(d) - block_size - 1` is negative and `torch.randint` rejects it. The training loop never
-   calls it, so the script runs fine — but add a validation pass and you'll hit it. Fix: use more
-   data, or shrink `block_size`.
-2. **No validation loss is tracked.** You can't tell whether the model is learning or memorising 603
-   characters. (It's memorising.)
-3. **Config lives in globals.** The modules read `n_embd`, `n_head`, `dropout` and `block_size`
+**1. `get_batch("val")` crashed.** `val_data` holds 61 tokens but `block_size` is 64, so
+`len(d) - block_size - 1` came out negative and `torch.randint` rejected it outright. Any validation
+pass would have died on its first call. The window length is now clamped to what the split can
+actually supply:
+
+```python
+bs = min(block_size, len(d) - 1)
+ix = torch.randint(len(d) - bs, (batch_size,))
+```
+
+The model handles the shorter `T` transparently — `pos_embd` is indexed by `arange(T)` and the
+causal mask is already sliced to `[:, :, :T, :T]`. This also fixed an off-by-one that made the
+original unable to ever sample the final training window.
+
+**2. Dropout was active during generation.** `model.generate(...)` was called while the model was
+still in train mode, so all three `nn.Dropout` layers kept randomly zeroing 10% of the attention
+weights and MLP activations *at sampling time* — silently degrading every sample. `@torch.no_grad()`
+disables gradients, but it does **not** disable dropout; only `model.eval()` does. Added before
+generation, with `estimate_loss` toggling `eval()`/`train()` around its own measurements.
+
+**3. `top_k` larger than the vocabulary crashed.** `torch.topk(logits, top_k)` raises when `top_k`
+exceeds `logits.size(-1)`. Harmless at the default `top_k=20` against a 40-character vocab, but any
+larger value — or a smaller corpus — would break it. Now clamped with
+`min(top_k, logits.size(-1))`.
+
+Validation loss reporting was added alongside these, so the repaired `val` path is actually
+exercised on every run rather than sitting untested.
+
+## Remaining quirks
+
+Deliberate simplifications, left in place — each one is a decent exercise:
+
+1. **The val split is a single window.** With 61 val tokens and a 60-token window there is exactly
+   one valid offset, so `estimate_loss` measures the same slice 20 times. The number is directionally
+   honest (it climbs, hard) but it is not a real held-out estimate. More data fixes this.
+2. **Config lives in globals.** The modules read `n_embd`, `n_head`, `dropout` and `block_size`
    straight from module scope instead of taking them as constructor arguments. Fine at this size,
    the first thing to change if you grow it.
-4. **Attention is written out by hand** rather than using
-   `F.scaled_dot_product_attention`. That's deliberate — the manual version is the whole point — but
-   the fused kernel is much faster for real work.
-5. **The dataset is a toy.** 603 characters is far too little to learn anything general. Drop in a
-   larger `tiny.txt` (e.g. the full Tiny Shakespeare, ~1MB) and the same code will produce
-   noticeably better samples.
+3. **Attention is written out by hand** rather than using `F.scaled_dot_product_attention`. That's
+   deliberate — the manual version is the whole point — but the fused kernel is much faster for real
+   work.
+4. **No LR schedule and no checkpointing.** Constant `3e-4` throughout, and the trained weights are
+   thrown away when the process exits.
+5. **The dataset is a toy.** 603 characters is far too little to learn anything general — hence the
+   overfitting curve above. Drop in a larger `tiny.txt` (e.g. the full Tiny Shakespeare, ~1MB) and
+   the same code produces markedly better samples.
 
 ---
 
@@ -272,19 +311,21 @@ fix yourself:
 
 | Path | What it is |
 |---|---|
-| `practice.py` | The entire model, training loop and sampler |
+| `practice.py` | The entire model, training loop, eval and sampler |
 | `tiny.txt` | Training corpus — 603 characters of Hamlet |
 | `docs/architecture.md` | Deeper diagram walkthrough, module by module |
 | `docs/diagrams/` | Standalone SVG of the full architecture |
+| `docs/Machine Learning and Modern AI - Zero to Hero Focused Guide.pdf` | Reference guide this practice code was written against |
 
 ---
 
 ## Where to go next
 
-- Swap `tiny.txt` for a larger corpus and raise `n_layer` / `n_embd`
-- Add a validation loop with `@torch.no_grad()` and an averaged loss estimate
+- Swap `tiny.txt` for a larger corpus and raise `n_layer` / `n_embd` — the single highest-impact
+  change, and the one that makes the val curve meaningful
 - Replace the manual attention with `F.scaled_dot_product_attention` and compare speed
 - Add a learning-rate warmup + cosine decay schedule
+- Save and reload checkpoints with `torch.save(model.state_dict(), ...)`
 - Move the globals into a `@dataclass` config object
 - Try RoPE instead of learned positional embeddings
 
