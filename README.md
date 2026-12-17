@@ -1,22 +1,13 @@
-<div align="center">
-
 # dummyML
 
-**A minimal character-level GPT built from scratch in ~130 lines of PyTorch.**
+![PyTorch](https://img.shields.io/badge/PyTorch-from_scratch-18181B?style=flat-square&logo=pytorch&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-18181B?style=flat-square)](LICENSE)
 
-![PyTorch](https://img.shields.io/badge/PyTorch-From_Scratch-0F172A?style=flat-square&logo=pytorch&logoColor=EE4C2C)
-![Params](https://img.shields.io/badge/Parameters-806K-0F172A?style=flat-square)
-[![License: MIT](https://img.shields.io/badge/license-MIT-0F172A?style=flat-square)](LICENSE)
+A minimal, dependency-light character-level GPT written from scratch in ~130 lines of PyTorch. No `nn.Transformer`, no HuggingFace, no tokenizer library: just embeddings, causal self-attention, an MLP, and a training loop you can read top to bottom in one sitting.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Tensor shapes](#tensor-shapes-at-a-glance) · [Training loop](#training-loop) · [Generation](#generation) · [Bugs fixed](#bugs-fixed)
+It trains on a 603-character snippet of Hamlet's soliloquy (`tiny.txt`) and generates text. It will **not** produce good Shakespeare. The point is that every line of the architecture is visible and hackable.
 
-</div>
-
----
-
-No `nn.Transformer`, no HuggingFace, no tokenizer library — just embeddings, causal self-attention, an MLP, and a training loop you can read top to bottom in one sitting.
-
-It trains on a 603-character snippet of Hamlet's soliloquy (`tiny.txt`) and generates text. It will **not** produce good Shakespeare — the point is that every line of the architecture is visible and hackable.
+[Quick start](#quick-start) · [Architecture](#architecture) · [Tensor shapes](#tensor-shapes-at-a-glance) · [Training loop](#training-loop) · [Generation](#generation)
 
 ```
 practice.py    152 lines
